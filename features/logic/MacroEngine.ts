@@ -5,6 +5,7 @@ import { Table, Query, Report, Relationship } from '../../types/index';
 import { logAuditTrail } from '../../utils/auditTrail';
 import { useProjectStore } from '../../stores/useProjectStore';
 import { getApiUrl } from '../../stores/useConfigStore';
+import { getAuthHeaders } from '../../stores/useAuthStore';
 
 export interface MacroExecutionContext {
   tables: Table[];
@@ -338,7 +339,7 @@ export function executeMacroStep(step: MacroStep, context: MacroExecutionContext
         emailAddress = String(rec[emailFieldKey]);
       } else {
         // Fallback or user input
-        emailAddress = window.prompt("Bitte geben Sie die Empfänger-E-Mail-Adresse ein:", "zuboedin@gmail.com") || '';
+        emailAddress = window.prompt("Bitte geben Sie die Empfänger-E-Mail-Adresse ein:", "") || '';
       }
 
       if (!emailAddress) {
@@ -351,7 +352,7 @@ export function executeMacroStep(step: MacroStep, context: MacroExecutionContext
 
       fetch(getApiUrl('/api/mailer/send'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           to: emailAddress,
           subject,

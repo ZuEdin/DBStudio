@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, User, Search, Check, Loader2, ShieldAlert, Terminal } from 'lucide-react';
 import { getApiUrl } from '../../../stores/useConfigStore';
+import { getAuthHeaders } from '../../../stores/useAuthStore';
 
 interface AdUser {
     username: string;
@@ -68,8 +69,7 @@ export const UserPickerModal: React.FC<UserPickerModalProps> = ({ initialTab = '
 
             const res = await fetch(getApiUrl('/api/ad/me'), { 
                 signal: controller.signal,
-                headers: { 'Accept': 'application/json' },
-                credentials: 'include' 
+                headers: getAuthHeaders({ 'Accept': 'application/json' })
             });
             clearTimeout(timeoutId);
 
@@ -108,10 +108,9 @@ export const UserPickerModal: React.FC<UserPickerModalProps> = ({ initialTab = '
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 30000);
 
-            const res = await fetch(getApiUrl(`/api/ad/search?q=${query}`), {
+            const res = await fetch(getApiUrl(`/api/ad/search?q=${encodeURIComponent(query)}`), {
                 signal: controller.signal,
-                headers: { 'Accept': 'application/json' },
-                credentials: 'include'
+                headers: getAuthHeaders({ 'Accept': 'application/json' })
             });
             clearTimeout(timeoutId);
 

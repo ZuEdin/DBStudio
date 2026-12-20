@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { LanguageSelector } from './LanguageSelector';
 import { useTranslation } from 'react-i18next';
 import { CollaborationBar } from './CollaborationBar';
@@ -19,11 +20,35 @@ interface AppHeaderProps {
 
 export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
   const { t } = useTranslation();
-  const store = useProjectStore();
-  const ui = useUIStore();
+  const store = useProjectStore(
+    useShallow((s) => ({
+      projectId: s.projectId,
+      projectName: s.projectName,
+      backendConfig: s.backendConfig,
+      renameProject: s.renameProject
+    }))
+  );
+  const ui = useUIStore(
+    useShallow((s) => ({
+      darkMode: s.darkMode,
+      toggleDarkMode: s.toggleDarkMode,
+      isChatOpen: s.isChatOpen,
+      setIsChatOpen: s.setIsChatOpen,
+      setFormActionTrigger: s.setFormActionTrigger,
+      setAiCopilotTab: s.setAiCopilotTab,
+      setShowAiCopilotModal: s.setShowAiCopilotModal
+    }))
+  );
   const ticketState = useTicketState();
-  const { user, whoamiData, logout, isAdmin } = useAuthStore();
-  const { config } = useConfigStore();
+  const { user, whoamiData, logout, isAdmin } = useAuthStore(
+    useShallow((s) => ({
+      user: s.user,
+      whoamiData: s.whoamiData,
+      logout: s.logout,
+      isAdmin: s.isAdmin
+    }))
+  );
+  const config = useConfigStore((s) => s.config);
   
   const totalUnreadChatCount = chats ? chats.reduce((sum, c) => sum + (c.unreadCount || 0), 0) : 0;
   const todoTicketsCount = ticketState.allTicketsRaw ? ticketState.allTicketsRaw.filter(t => t.status === 'todo').length : 0;
@@ -90,7 +115,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
                       setTempName(projectName);
                       setIsEditing(true);
                     }}
-                    title="Doppelklick zum Umbenennen"
+                    title={t('header.rename_tooltip', 'Doppelklick zum Umbenennen')}
                   >
                     {projectName}
                     <Edit2 size={10} className="opacity-0 group-hover:opacity-60 transition-opacity" />
@@ -130,18 +155,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
             ui.setShowAiCopilotModal(true);
           }}
           className="hidden md:flex items-center gap-2 bg-slate-900/70 hover:bg-slate-900 border border-slate-700/80 hover:border-indigo-500/50 px-3 py-1 rounded-full cursor-pointer transition-all shadow-inner group max-w-sm"
-          title="AI Schema- & Query-Copilot öffnen (Vorbereitet)"
+          title={t('header.copilot_tooltip', 'AI Schema- & Query-Copilot öffnen')}
         >
-          <Sparkles size={13} className="text-indigo-400 group-hover:text-indigo-300 animate-pulse shrink-0" />
+          <Sparkles size={13} className="text-indigo-400 group-hover:text-indigo-300 shrink-0" />
           <input 
             type="text" 
             disabled 
             readOnly
-            placeholder="✨ AI Copilot: Frage oder Schema... (Vorbereitet)" 
-            className="bg-transparent text-[11px] text-slate-300 placeholder-slate-400 w-52 outline-none cursor-pointer select-none"
+            placeholder={t('header.copilot_placeholder', 'AI Copilot: Frage oder Schema...')} 
+            className="bg-transparent text-[11px] text-slate-300 placeholder-slate-400 w-48 outline-none cursor-pointer select-none"
           />
           <span className="text-[8px] uppercase tracking-wider bg-indigo-950/90 text-indigo-300 font-extrabold px-1.5 py-0.5 rounded border border-indigo-500/30 whitespace-nowrap">
-            Vorbereitet
+            {t('header.copilot_ready', 'Vorbereitet')}
           </span>
         </div>
 
@@ -182,7 +207,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
                                   
                                   {/* User Roles */}
                                   <div className="mt-2 space-y-1">
-                                    <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Rollen / Userlevels</div>
+                                    <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('header.roles_heading', 'Rollen / Userlevels')}</div>
                                     <div className="flex flex-wrap gap-1">
                                       {(user.roles || [user.role]).map((r, idx) => (
                                         <span key={idx} className="text-[9px] px-1.5 py-0.5 rounded bg-blue-900/40 text-blue-300 border border-blue-500/30 font-semibold">
@@ -232,7 +257,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
                          className="flex items-center gap-1.5 text-blue-400 hover:text-blue-300 font-bold bg-slate-700/30 hover:bg-slate-700/50 border border-blue-500/20 px-3 py-1 rounded-full transition-all"
                        >
                          <User size={14} />
-                         <span>Anmelden</span>
+                         <span>{t('auth.login', 'Anmelden')}</span>
                        </button>
                      );
                    })()
@@ -247,7 +272,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
                     <button 
                         onClick={() => setIsChatOpen(!isChatOpen)}
                         className={`p-1.5 rounded transition-colors flex items-center gap-1.5 relative ${isChatOpen ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-700'}`}
-                        title="Team Chat & Tickets / Aufgaben"
+                        title={t('header.chat_tickets_tooltip', 'Team Chat & Tickets / Aufgaben')}
                     >
                         <div className="relative">
                             <MessageSquare size={16} />
@@ -257,7 +282,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
                                 </span>
                             )}
                         </div>
-                        <span className="text-[10px] font-bold">Chat & Tickets</span>
+                        <span className="text-[10px] font-bold">{t('header.chat_tickets', 'Chat & Tickets')}</span>
                     </button>
                 </div>
             )}
@@ -268,7 +293,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
                 <button 
                     onClick={onOpenSettings}
                     className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
-                    title="System-Einstellungen"
+                    title={t('header.system_settings', 'System-Einstellungen')}
                 >
                     <Settings size={16} />
                 </button>
@@ -280,7 +305,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({ onAction, chats }) => {
                 <button 
                     onClick={toggleDarkMode}
                     className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
-                    title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                    title={darkMode ? t('header.light_mode', 'Zum hellen Modus wechseln') : t('header.dark_mode', 'Zum dunklen Modus wechseln')}
                 >
                     {darkMode ? <Sun size={16} className="text-yellow-400" /> : <Moon size={16} />}
                 </button>

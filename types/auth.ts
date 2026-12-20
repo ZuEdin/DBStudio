@@ -24,11 +24,18 @@ export interface User {
 
 export interface AuthState {
   user: User | null;
+  accessToken: string | null;
   whoamiData: WhoAmIData | null;
   isAdConfigured?: boolean;
   adUser?: any;
+  needsAdminSetup: boolean;
+  hasEnvAdmin: boolean;
+  authStatusChecked: boolean;
+  lastAuthError: string | null;
   login: (email: string, password: string) => Promise<boolean>;
   register: (email: string, password: string, name?: string) => Promise<boolean>;
+  setupAdmin: (email: string, password: string, name?: string) => Promise<boolean>;
+  checkAuthStatus: () => Promise<void>;
   logout: () => void;
   isAdmin: () => boolean;
   isManager: () => boolean;

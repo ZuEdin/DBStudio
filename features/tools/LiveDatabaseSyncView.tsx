@@ -3,6 +3,7 @@ import { RefreshCw, ShieldAlert } from 'lucide-react';
 import { useProjectStore } from '../../stores/useProjectStore';
 import { Table, Field } from '../../types/index';
 import { getApiUrl } from '../../stores/useConfigStore';
+import { getAuthHeaders } from '../../stores/useAuthStore';
 
 // Modular Subcomponents
 import { LiveDatabaseSyncStep1Connect } from './live-db-sync/LiveDatabaseSyncStep1Connect';
@@ -167,7 +168,7 @@ export const LiveDatabaseSyncView: React.FC<LiveDatabaseSyncViewProps> = ({ show
     try {
       const res = await fetch(getApiUrl('/api/db/introspect'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ type: dbType, host, port, database, username, password, ssl, connectionString: generatedConnString })
       });
 
@@ -326,7 +327,7 @@ export const LiveDatabaseSyncView: React.FC<LiveDatabaseSyncViewProps> = ({ show
       try {
         const res = await fetch(getApiUrl('/api/db/execute-ddl'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             ddl: combinedDdl,
             type: dbType,

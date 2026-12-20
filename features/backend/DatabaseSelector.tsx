@@ -8,7 +8,7 @@ import { getTemplates } from '../../data/templates/index';
 import { externalTemplateService } from '../../services/externalTemplateService';
 import { LanguageSelector } from '../../components/LanguageSelector';
 import { useTranslation } from 'react-i18next';
-import { useAuthStore } from '../../stores/useAuthStore';
+import { useAuthStore, getAuthHeaders } from '../../stores/useAuthStore';
 import { getApiUrl } from '../../stores/useConfigStore';
 
 // Subcomponents imports
@@ -112,21 +112,24 @@ export const DatabaseSelector: React.FC<ProjectSelectionViewProps> = ({ onSelect
     // Auto-detect live backend on mount
     const detectBackend = async () => {
       try {
-        const res = await fetch(getApiUrl('/api/health'), { credentials: 'include' });
+        const res = await fetch(getApiUrl('/api/health'));
         if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
           setBackendDetected(true);
           // Auto-configure Team-Cloud mode
           setActiveSource('cloud');
           
-          // Get AD status from backend
-          const ldapRes = await fetch(getApiUrl('/api/auth/ldap-check'), { credentials: 'include' });
-          if (ldapRes.ok && ldapRes.headers.get('content-type')?.includes('application/json')) {
-            const ldapData = await ldapRes.json();
-            const adActive = Boolean(ldapData.isAdConfigured);
-            setIsAdConfigured(adActive);
-            if (ldapData.serverAddress) setAdServerAddress(ldapData.serverAddress);
+          // Check auth status and only call protected AD endpoints when authenticated
+          await useAuthStore.getState().checkAuthStatus();
+          if (useAuthStore.getState().accessToken) {
+            const ldapRes = await fetch(getApiUrl('/api/auth/ldap-check'), { headers: getAuthHeaders() });
+            if (ldapRes.ok && ldapRes.headers.get('content-type')?.includes('application/json')) {
+              const ldapData = await ldapRes.json();
+              const adActive = Boolean(ldapData.isAdConfigured);
+              setIsAdConfigured(adActive);
+              if (ldapData.serverAddress) setAdServerAddress(ldapData.serverAddress);
+            }
+            await useAuthStore.getState().checkAdSession?.();
           }
-          await useAuthStore.getState().checkAdSession();
         }
       } catch (err) {
         console.warn('Backend auto-detection failed:', err);
@@ -148,17 +151,16 @@ export const DatabaseSelector: React.FC<ProjectSelectionViewProps> = ({ onSelect
       if (isRegistering) {
         const success = await register(loginEmail, loginPassword, loginName);
         if (success) {
-          await login(loginEmail, loginPassword);
           await loadProjects();
         } else {
-          setLoginError('Registrierung fehlgeschlagen. Möglicherweise existiert der Benutzer bereits.');
+          setLoginError(useAuthStore.getState().lastAuthError || 'Registrierung fehlgeschlagen.');
         }
       } else {
         const success = await login(loginEmail, loginPassword);
         if (success) {
           await loadProjects();
         } else {
-          setLoginError('Ungültige Anmeldedaten. Wenn Sie kein Domänenkonto haben, registrieren Sie sich bitte.');
+          setLoginError(useAuthStore.getState().lastAuthError || 'Ungültige Anmeldedaten.');
         }
       }
     } catch (err) {
@@ -229,7 +231,7 @@ export const DatabaseSelector: React.FC<ProjectSelectionViewProps> = ({ onSelect
     setAdUsers([]);
     
     try {
-      const adResponse = await fetch(getApiUrl('/api/ad/users'), { credentials: 'include' });
+      const adResponse = await fetch(getApiUrl('/api/ad/users'), { headers: getAuthHeaders() });
       if (adResponse.ok) {
         const adData = await adResponse.json();
         setAdUsers(adData || []);
@@ -244,17 +246,15 @@ export const DatabaseSelector: React.FC<ProjectSelectionViewProps> = ({ onSelect
     try {
       const response = await fetch(getApiUrl(`/api/team/projects/${managingMembersProject.id}/members`), {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-user-role': user?.role || 'user'
-        },
+        headers: getAuthHeaders({
+          'Content-Type': 'application/json'
+        }),
         body: JSON.stringify({
           userId: adUser.username,
           name: adUser.displayName || adUser.username,
           email: adUser.email,
           role: addingMemberRole
-        }),
-        credentials: 'include'
+        })
       });
 
       if (response.ok) {
@@ -289,10 +289,7 @@ export const DatabaseSelector: React.FC<ProjectSelectionViewProps> = ({ onSelect
     try {
       const response = await fetch(getApiUrl(`/api/team/projects/${managingMembersProject.id}/members/${memberId}`), {
         method: 'DELETE',
-        headers: {
-          'x-user-role': user?.role || 'user'
-        },
-        credentials: 'include'
+        headers: getAuthHeaders()
       });
 
       if (response.ok) {

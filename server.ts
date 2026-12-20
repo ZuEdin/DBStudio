@@ -11,6 +11,7 @@ import { apiRouter } from "./server/apiRoutes";
 import { mailerRouter, backupRouter } from "./server/mailerRoutes";
 import { aiRouter } from "./server/aiRoutes";
 import { reportRouter } from "./server/reportRoutes";
+import { attachOptionalAuth } from "./server/security";
 
 async function startServer() {
   const app = express();
@@ -20,14 +21,15 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
-  // CORS-like / general headers (needed for preview & sub-processes)
-  app.use((req, res, next) => {
+  // Security headers (iframe-compatible)
+  app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
     next();
   });
 
-  // Base API Health Check Endpoint
-  app.get("/api/health", (req, res) => {
+  // Base API Health Check Endpoint (public)
+  app.get("/api/health", (_req, res) => {
     res.json({
       Status: "ok",
       Service: "DB Studio Pro Live Backend Engine",
@@ -36,6 +38,9 @@ async function startServer() {
       Features: ["TeamProjects", "LiveDeployment", "DynamicRunnerPorts", "Auth", "Webhooks", "Zapier"]
     });
   });
+
+  // Attach verified auth identity (if Bearer token present) to all /api requests
+  app.use("/api", attachOptionalAuth);
 
   // Mount API Routers
   app.use("/api/auth", authRouter);

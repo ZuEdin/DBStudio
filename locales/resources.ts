@@ -1,7 +1,10 @@
 
+import { shellTranslationsDe, shellTranslationsEn } from './shellTranslations';
+
 export const resources = {
   de: {
     translation: {
+      ...shellTranslationsDe,
       "app": {
         "name": "DB Studio Pro",
         "description": "Eine professionelle Datenbank-Management-Anwendung",
@@ -155,6 +158,7 @@ export const resources = {
   },
   en: {
     translation: {
+      ...shellTranslationsEn,
       "app": {
         "name": "DB Studio Pro",
         "description": "A professional database management application",

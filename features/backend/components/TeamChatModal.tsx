@@ -4,7 +4,7 @@ import {
   Users, Lock, Plus, Hash, ShieldCheck, Search
 } from 'lucide-react';
 import { getApiUrl, useConfigStore } from '../../../stores/useConfigStore';
-import { useAuthStore } from '../../../stores/useAuthStore';
+import { useAuthStore, getAuthHeaders } from '../../../stores/useAuthStore';
 
 interface ChatMessage {
   id: string;
@@ -65,7 +65,7 @@ export const TeamChatModal: React.FC<TeamChatModalProps> = ({ isOpen, onClose })
     try {
       setLoading(true);
       const primaryUrl = getApiUrl('/api/chat/messages');
-      const res = await fetch(primaryUrl, { credentials: 'include' }).catch(() => null);
+      const res = await fetch(primaryUrl, { headers: getAuthHeaders() }).catch(() => null);
 
       if (res && res.ok) {
         const data = await res.json();
@@ -121,8 +121,7 @@ export const TeamChatModal: React.FC<TeamChatModalProps> = ({ isOpen, onClose })
       const primaryUrl = getApiUrl('/api/chat/messages');
       await fetch(primaryUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(newMsg)
       }).catch(() => null);
 

@@ -8,6 +8,7 @@ import { VirtualTable } from '../../components/VirtualTable';
 import { Table, Field, ApiQueryParam, BackendConfig } from '../../types/index';
 import { fetchApiData } from '../../utils/apiImportHelper';
 import { getApiUrl } from '../../stores/useConfigStore';
+import { getAuthHeaders } from '../../stores/useAuthStore';
 import { ArrayExtractionModal } from './ArrayExtractionModal';
 import { 
   generateSqlServerMigration, generateDotNetCode, generateNodeCode, generatePhpCode 
@@ -192,7 +193,7 @@ export const ApiImportView: React.FC<ApiImportViewProps> = ({
 
       const response = await fetch(getApiUrl('/api/backend-apis'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           name: backendApiName,
           url: savedUrl,
@@ -228,7 +229,8 @@ export const ApiImportView: React.FC<ApiImportViewProps> = ({
 
       if (backendApiOption === 'B') {
         const refreshResponse = await fetch(getApiUrl(`/api/backend-apis/${encodeURIComponent(backendApiName)}/refresh`), {
-          method: 'POST'
+          method: 'POST',
+          headers: getAuthHeaders()
         });
         if (!refreshResponse.ok) {
           console.warn("Backend Cache initial sync warning");

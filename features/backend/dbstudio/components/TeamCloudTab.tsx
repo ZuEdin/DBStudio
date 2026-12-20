@@ -4,6 +4,7 @@ import {
   Radio, RefreshCw, UserCheck, FolderPlus, PlusCircle, Cpu, Sliders, Users, Edit2, Trash2 
 } from 'lucide-react';
 import { useConfigStore } from '../../../../stores/useConfigStore';
+import { getAuthHeaders } from '../../../../stores/useAuthStore';
 
 interface TeamCloudTabProps {
   backendDetected: boolean;
@@ -140,7 +141,10 @@ export const TeamCloudTab: React.FC<TeamCloudTabProps> = ({
 
   const handleToggleAd = async () => {
     try {
-      const res = await fetch(`${remoteServerUrl}/api/auth/ldap-toggle`, { method: 'POST' });
+      const res = await fetch(`${remoteServerUrl}/api/auth/ldap-toggle`, {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
       if (res.ok) {
         const data = await res.json();
         setAdConnected(data.isAdConfigured);

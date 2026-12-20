@@ -1,10 +1,16 @@
 import { Router } from "express";
-import { state } from "./state";
+import { state, persistServerState } from "./state";
+import { AuthenticatedRequest, requireAuth, requireAdmin } from "./security";
 
 export const projectRouter = Router();
 
+// All project & team routes require an authenticated session
+projectRouter.use("/projects", requireAuth);
+projectRouter.use("/sync", requireAuth);
+projectRouter.use("/team", requireAuth);
+
 // Projects & Sync Endpoints
-projectRouter.get("/projects", (req, res) => {
+projectRouter.get("/projects", (_req, res) => {
   if (state.serverProjectsStore.length > 0) {
     res.json(state.serverProjectsStore);
     return;
@@ -29,8 +35,8 @@ projectRouter.get("/projects", (req, res) => {
             { id: "f4", name: "Role", type: "VARCHAR", length: 20 }
           ],
           data: [
-            { Id: 1, Username: "zuboedin", Email: "zuboedin@gmail.com", Role: "Administrator" },
-            { Id: 2, Username: "smueller", Email: "sarah.web@firma.de", Role: "Developer" }
+            { Id: 1, Username: "admin", Email: "admin@example.local", Role: "Administrator" },
+            { Id: 2, Username: "developer", Email: "dev@example.local", Role: "Developer" }
           ]
         }
       ],
@@ -61,7 +67,7 @@ projectRouter.get("/projects/:id", (req, res) => {
 
 projectRouter.post("/projects", (req, res) => {
   const projectPayload = req.body;
-  if (projectPayload) {
+  if (projectPayload && typeof projectPayload === "object") {
     const projId = projectPayload.id || "proj_default";
     const idx = state.serverProjectsStore.findIndex(p => p.id === projId);
     if (idx !== -1) {
@@ -69,43 +75,44 @@ projectRouter.post("/projects", (req, res) => {
     } else {
       state.serverProjectsStore.push(projectPayload);
     }
+    persistServerState();
   }
   res.json({ success: true, project: projectPayload });
 });
 
-projectRouter.post("/sync", (req, res) => {
+projectRouter.post("/sync", (_req, res) => {
   res.json({ success: true, timestamp: new Date().toISOString() });
 });
 
 // Real Team Projects Management (Owner & Collaborators)
-projectRouter.get("/team/projects", (req, res) => {
+projectRouter.get("/team/projects", (_req, res) => {
   res.json(state.teamProjects);
 });
 
-projectRouter.post("/team/projects", (req, res) => {
-  const { name, description, ownerEmail, ownerName } = req.body;
-  if (!name) {
+projectRouter.post("/team/projects", requireAdmin, (req: AuthenticatedRequest, res) => {
+  const { name, description, ownerEmail, ownerName } = req.body || {};
+  if (!name || typeof name !== "string") {
     res.status(400).json({ error: "Projektname ist erforderlich." });
     return;
   }
-  
-  // Check role from header or body
-  const requesterRole = req.headers["x-user-role"] || req.body.ownerRole;
-  if (state.isAdConfigured && requesterRole && requesterRole !== "admin") {
-    res.status(403).json({ error: "Aktion verweigert: Nur Administratoren dürfen neue Projekte anlegen." });
-    return;
-  }
+
+  const verifiedUser = req.authUser!;
+  const resolvedOwnerEmail = (typeof ownerEmail === "string" && ownerEmail.trim()) || verifiedUser.email;
+  const resolvedOwnerName =
+    (typeof ownerName === "string" && ownerName.trim()) ||
+    verifiedUser.name ||
+    resolvedOwnerEmail.split("@")[0];
 
   const owner = {
-    email: ownerEmail || "owner@company.com",
-    name: ownerName || (ownerEmail ? ownerEmail.split("@")[0] : "Projekt Owner"),
+    email: resolvedOwnerEmail,
+    name: resolvedOwnerName,
     role: "Owner"
   };
 
   const newProj = {
     id: "proj_" + Math.random().toString(36).substring(2, 9),
-    name,
-    description: description || "Echtes Team-Cloud-Projekt.",
+    name: name.trim(),
+    description: (typeof description === "string" && description.trim()) || "Echtes Team-Cloud-Projekt.",
     status: "AKTIV",
     isCloud: true,
     owner: owner.name,
@@ -123,15 +130,17 @@ projectRouter.post("/team/projects", (req, res) => {
     ]
   };
   state.teamProjects.push(newProj);
+  persistServerState();
   res.status(201).json(newProj);
 });
 
 // Delete Team Cloud Project
-projectRouter.delete("/team/projects/:id", (req, res) => {
+projectRouter.delete("/team/projects/:id", requireAdmin, (req, res) => {
   const { id } = req.params;
   const index = state.teamProjects.findIndex((p: any) => p.id === id);
   if (index !== -1) {
     state.teamProjects.splice(index, 1);
+    persistServerState();
     res.json({ success: true, message: "Projekt erfolgreich aus Cloud-Datenbank gelöscht." });
     return;
   }
@@ -139,9 +148,9 @@ projectRouter.delete("/team/projects/:id", (req, res) => {
 });
 
 // Invite / Add Team Member to Cloud Project
-projectRouter.post("/team/projects/:id/members", (req, res) => {
+projectRouter.post("/team/projects/:id/members", requireAdmin, (req, res) => {
   const { id } = req.params;
-  const { email, role, name } = req.body;
+  const { email, role, name } = req.body || {};
 
   const project = state.teamProjects.find((p: any) => p.id === id);
   if (!project) {
@@ -149,7 +158,7 @@ projectRouter.post("/team/projects/:id/members", (req, res) => {
     return;
   }
 
-  if (!email) {
+  if (!email || typeof email !== "string") {
     res.status(400).json({ error: "E-Mail-Adresse erforderlich." });
     return;
   }
@@ -163,21 +172,22 @@ projectRouter.post("/team/projects/:id/members", (req, res) => {
 
   const newMember = {
     id: "mem_" + Math.random().toString(36).substring(2, 7),
-    email,
-    name: name || email.split("@")[0],
-    role: role || "Entwickler",
+    email: email.trim(),
+    name: (typeof name === "string" && name.trim()) || email.split("@")[0],
+    role: (typeof role === "string" && role.trim()) || "Entwickler",
     status: "AKTIV",
     joinedAt: Date.now()
   };
 
   project.teamMembers.push(newMember);
   project.memberCount = project.teamMembers.length;
+  persistServerState();
 
   res.status(201).json({ success: true, member: newMember, project });
 });
 
 // Remove Team Member from Cloud Project
-projectRouter.delete("/team/projects/:id/members/:memberId", (req, res) => {
+projectRouter.delete("/team/projects/:id/members/:memberId", requireAdmin, (req, res) => {
   const { id, memberId } = req.params;
   const project = state.teamProjects.find((p: any) => p.id === id);
   if (!project) {
@@ -198,19 +208,20 @@ projectRouter.delete("/team/projects/:id/members/:memberId", (req, res) => {
 
   const removedMember = project.teamMembers.splice(index, 1)[0];
   project.memberCount = project.teamMembers.length;
+  persistServerState();
 
   res.json({ success: true, message: "Mitglied erfolgreich entfernt.", removedMember, project });
 });
 
 // Team Members Global List
-projectRouter.get("/team/members", (req, res) => {
+projectRouter.get("/team/members", (_req, res) => {
   res.json(state.teamMembers);
 });
 
 // Create Team Member
-projectRouter.post("/team/members", (req, res) => {
-  const { email, role, name, source } = req.body;
-  if (!email) {
+projectRouter.post("/team/members", requireAdmin, (req, res) => {
+  const { email, role, name, source } = req.body || {};
+  if (!email || typeof email !== "string") {
     res.status(400).json({ error: "E-Mail-Adresse ist erforderlich." });
     return;
   }
@@ -221,35 +232,37 @@ projectRouter.post("/team/members", (req, res) => {
   }
 
   const newMember = {
-    email,
-    role: role || "Entwickler",
-    name: name || email.split("@")[0],
-    source: source || "Lokal"
+    email: email.trim(),
+    role: (typeof role === "string" && role.trim()) || "Entwickler",
+    name: (typeof name === "string" && name.trim()) || email.split("@")[0],
+    source: (typeof source === "string" && source.trim()) || "Lokal"
   };
   state.teamMembers.push(newMember);
+  persistServerState();
   res.status(201).json(newMember);
 });
 
 // Update Team Member
-projectRouter.put("/team/members/:email", (req, res) => {
-  const { email } = req.params;
-  const { role, name, source } = req.body;
+projectRouter.put("/team/members/:email", requireAdmin, (req, res) => {
+  const email = String(req.params.email || "");
+  const { role, name, source } = req.body || {};
   const member = state.teamMembers.find((m: any) => m.email.toLowerCase() === email.toLowerCase());
   if (!member) {
     res.status(404).json({ error: "Benutzer nicht gefunden." });
     return;
   }
 
-  if (role) member.role = role;
-  if (name) member.name = name;
-  if (source) member.source = source;
+  if (typeof role === "string" && role.trim()) member.role = role.trim();
+  if (typeof name === "string" && name.trim()) member.name = name.trim();
+  if (typeof source === "string" && source.trim()) member.source = source.trim();
+  persistServerState();
 
   res.json(member);
 });
 
 // Delete Team Member
-projectRouter.delete("/team/members/:email", (req, res) => {
-  const { email } = req.params;
+projectRouter.delete("/team/members/:email", requireAdmin, (req, res) => {
+  const email = String(req.params.email || "");
   const index = state.teamMembers.findIndex((m: any) => m.email.toLowerCase() === email.toLowerCase());
   if (index === -1) {
     res.status(404).json({ error: "Benutzer nicht gefunden." });
@@ -257,5 +270,6 @@ projectRouter.delete("/team/members/:email", (req, res) => {
   }
 
   const deleted = state.teamMembers.splice(index, 1);
+  persistServerState();
   res.json({ success: true, message: "Benutzer gelöscht.", member: deleted[0] });
 });

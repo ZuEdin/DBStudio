@@ -1,42 +1,45 @@
 
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { ViewType, Table, Query, Report, Form, Relationship, SelectQuery, BackendConfig, TableNode, Chart, Workflow, EnvironmentConfig, CustomPage } from '../types/index';
-import { WelcomeView } from '../features/dashboard/WelcomeView';
-import { AppInfoView } from '../features/dashboard/AppInfoView'; // Import
-import { TableDesigner } from '../features/tables/TableDesigner';
-import { TableView } from '../features/tables/TableView';
-import { RelationshipsView } from '../features/relationships/RelationshipsView';
-import { QueryDesignerView } from '../features/queries/QueryDesignerView';
-import { QueryResultsView } from '../features/queries/QueryResultsView';
-import { ReportView } from '../features/reports/ReportView';
-import { ReportDesignerView } from '../features/reports/ReportDesignerView';
-import { DashboardDesigner } from '../features/reports/DashboardDesigner';
-import { FormView } from '../features/forms/FormView';
-import { FormDesignerView } from '../features/forms/FormDesignerView';
-import { BackendView } from '../features/backend/BackendView';
-import { DbstudioBackendView } from '../features/backend/DbstudioBackendView';
-import { RoadmapView } from '../features/tools/RoadmapView';
-import { VersionControlView } from '../features/tools/VersionControlView';
-import { AuditTrailView } from '../features/tools/AuditTrailView';
-import { ProjectManagementView } from '../features/projects/ProjectManagementView';
-import { ApiImportView } from '../features/tools/ApiImportView';
-import { LiveDatabaseSyncView } from '../features/tools/LiveDatabaseSyncView';
-import { CustomComponentDesigner, CustomComponentsManager } from '../features/pages/custom_components';
-import { ChartView } from '../features/charts/ChartView';
-import { WorkflowDesigner } from '../features/workflows/WorkflowDesigner';
-import { SchedulerView } from '../features/scheduler/SchedulerView'; 
-import { NavigationDesigner } from '../features/navigation/NavigationDesigner';
-import { ThemeDesigner } from '../features/themes/ThemeDesigner';
-import { LogicDesigner } from '../features/logic/LogicDesigner';
-import { ApiRoutingDesigner } from '../features/backend/ApiRoutingDesigner';
-import { LifecycleDesigner } from '../features/logic/LifecycleDesigner';
-import { MultiTenancyWizard } from '../features/backend/MultiTenancyWizard';
-import { DataSeederView } from '../features/tables/DataSeederView';
-import { PageDesigner } from '../features/pages/PageDesigner';
-import { PageView } from '../features/pages/PageView';
-import { AiSwarmDashboard } from '../features/ai/AiSwarmDashboard';
-import { useAppController } from '../hooks/useAppController'; // Need context types or pass down
-import { TicketBoard } from './TicketBoard';
+import {
+  WelcomeView,
+  AppInfoView,
+  TableDesigner,
+  TableView,
+  RelationshipsView,
+  QueryDesignerView,
+  QueryResultsView,
+  ReportView,
+  ReportDesignerView,
+  DashboardDesigner,
+  FormView,
+  FormDesignerView,
+  BackendView,
+  DbstudioBackendView,
+  RoadmapView,
+  VersionControlView,
+  AuditTrailView,
+  ProjectManagementView,
+  ApiImportView,
+  LiveDatabaseSyncView,
+  CustomComponentDesigner,
+  CustomComponentsManager,
+  ChartView,
+  WorkflowDesigner,
+  SchedulerView,
+  NavigationDesigner,
+  ThemeDesigner,
+  LogicDesigner,
+  ApiRoutingDesigner,
+  LifecycleDesigner,
+  MultiTenancyWizard,
+  DataSeederView,
+  PageDesigner,
+  PageView,
+  AiSwarmDashboard,
+  TicketBoard
+} from './lazyViews';
+import { LazyFallback } from './common/LazyFallback';
 import { useTicketState } from '../hooks/useTicketState';
 
 interface ViewRouterProps {
@@ -153,7 +156,8 @@ export const ViewRouter: React.FC<ViewRouterProps> = ({
       return [];
   };
 
-  switch (currentView.type) {
+  const renderView = () => {
+    switch (currentView.type) {
       case 'welcome':
         return (
             <WelcomeView 
@@ -455,4 +459,11 @@ export const ViewRouter: React.FC<ViewRouterProps> = ({
       default:
         return null;
     }
+  };
+
+  return (
+    <Suspense fallback={<LazyFallback variant="view" label="Ansicht wird geladen..." />}>
+      {renderView()}
+    </Suspense>
+  );
 };

@@ -1,6 +1,8 @@
 import express from 'express';
+import { requireAuth } from './security';
 
 export const reportRouter = express.Router();
+reportRouter.use(requireAuth);
 
 interface RenderPdfRequest {
   reportId?: string;

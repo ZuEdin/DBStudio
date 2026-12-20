@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { state } from "./state";
+import { requireAuth } from "./security";
 
 export const deployRouter = Router();
+deployRouter.use(requireAuth);
 
 deployRouter.post("/run", (req, res) => {
   try {

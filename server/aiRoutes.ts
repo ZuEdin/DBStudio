@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { GoogleGenAI } from "@google/genai";
+import { requireAuth } from "./security";
 
 export const aiRouter = Router();
 
@@ -36,9 +37,9 @@ function generateFallbackSchemaLocal(description: string): any {
   return { tableName, fields };
 }
 
-aiRouter.post("/refactor", async (req, res) => {
+aiRouter.post("/refactor", requireAuth, async (req, res) => {
   try {
-    const { prompt, currentCode, fileName, language, projectName } = req.body;
+    const { prompt, currentCode, fileName, language, projectName } = req.body || {};
     
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -74,9 +75,9 @@ aiRouter.post("/refactor", async (req, res) => {
   }
 });
 
-aiRouter.post("/gemini/generateTableSchema", async (req, res) => {
+aiRouter.post("/gemini/generateTableSchema", requireAuth, async (req, res) => {
   try {
-    const { description } = req.body;
+    const { description } = req.body || {};
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
@@ -128,9 +129,9 @@ aiRouter.post("/gemini/generateTableSchema", async (req, res) => {
   }
 });
 
-aiRouter.post("/gemini/generateSqlExplanation", async (req, res) => {
+aiRouter.post("/gemini/generateSqlExplanation", requireAuth, async (req, res) => {
   try {
-    const { tables, queryGoal } = req.body;
+    const { tables, queryGoal } = req.body || {};
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
@@ -147,7 +148,8 @@ aiRouter.post("/gemini/generateSqlExplanation", async (req, res) => {
       }
     });
 
-    const schemaContext = tables.map((t: any) => `${t.name}(${t.fields.map((f: any) => f.name).join(', ')})`).join('\n');
+    const safeTables = Array.isArray(tables) ? tables : [];
+    const schemaContext = safeTables.map((t: any) => `${t.name}(${(Array.isArray(t.fields) ? t.fields : []).map((f: any) => f.name).join(', ')})`).join('\n');
 
     const response = await genAI.models.generateContent({
       model: "gemini-2.5-flash",

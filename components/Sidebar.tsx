@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { Table, Report } from '../types/index';
 import { Table as TableIcon, Search, FileText, Layout, ChevronDown, ChevronRight, Database, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Folder, FolderOpen, Globe, BarChart2, Briefcase, GitFork, CalendarClock, LayoutTemplate, Server, Cloud, CheckSquare, History, Sparkles, FileSpreadsheet, GitCompare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -135,7 +136,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
   const charts = useProjectStore(state => state.charts);
   const workflows = useProjectStore(state => state.workflows);
   const pages = useProjectStore(state => state.pages);
-  const ui = useUIStore();
+  const ui = useUIStore(
+    useShallow((s) => ({
+      isSidebarOpen: s.isSidebarOpen,
+      setIsSidebarOpen: s.setIsSidebarOpen,
+      setItemContextMenu: s.setItemContextMenu,
+      setShowDachTemplateHubModal: s.setShowDachTemplateHubModal,
+      setShowMultiFormatImportModal: s.setShowMultiFormatImportModal,
+      setShowSchemaDiffModal: s.setShowSchemaDiffModal
+    }))
+  );
   
   const { isSidebarOpen: isOpen, setIsSidebarOpen: toggleSidebar, setItemContextMenu } = ui;
 
@@ -349,7 +359,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
   if (!isOpen) {
     return (
       <aside className="app-sidebar no-print print:hidden w-8 bg-slate-50 border-r border-slate-300 flex flex-col items-center py-2 select-none">
-        <button onClick={() => toggleSidebar(true)} title="Seitenleiste einblenden" className="p-1 hover:bg-slate-200 rounded text-slate-600">
+        <button onClick={() => toggleSidebar(true)} title={t('sidebar_extra.show_sidebar', 'Seitenleiste einblenden')} className="p-1 hover:bg-slate-200 rounded text-slate-600">
           <PanelLeftOpen size={20} />
         </button>
         <div className="mt-4 flex flex-col gap-4 text-slate-400">
@@ -379,26 +389,26 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
           className="w-full flex items-center gap-2 px-2 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200/60 dark:border-amber-800/40 transition-colors shadow-2xs text-left"
         >
           <Sparkles size={14} className="text-amber-600 shrink-0" />
-          <span className="truncate">DACH Vorlagen Hub</span>
+          <span className="truncate">{t('sidebar_extra.dach_hub', 'DACH Vorlagen Hub')}</span>
         </button>
         <div className="flex gap-1">
           <button
             type="button"
             onClick={() => ui.setShowMultiFormatImportModal(true)}
-            title="CSV, Excel oder JSON mit automatischer Typerkennung importieren"
+            title={t('sidebar_extra.multi_import_tooltip', 'CSV, Excel oder JSON mit automatischer Typerkennung importieren')}
             className="flex-1 flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors truncate"
           >
             <FileSpreadsheet size={12} className="text-blue-500 shrink-0" />
-            <span className="truncate">Multi-Import</span>
+            <span className="truncate">{t('sidebar_extra.multi_import', 'Multi-Import')}</span>
           </button>
           <button
             type="button"
             onClick={() => ui.setShowSchemaDiffModal(true)}
-            title="Live-Schema-Diff und Migrations-Skripte vergleichen"
+            title={t('sidebar_extra.schema_diff_tooltip', 'Live-Schema-Diff und Migrations-Skripte vergleichen')}
             className="flex-1 flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors truncate"
           >
             <GitCompare size={12} className="text-purple-500 shrink-0" />
-            <span className="truncate">Schema-Diff</span>
+            <span className="truncate">{t('sidebar_extra.schema_diff', 'Schema-Diff')}</span>
           </button>
         </div>
       </div>
@@ -464,10 +474,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
           )}
         </div>
 
-        {/* Workflows & Scheduler (NEW) */}
+        {/* Workflows & Scheduler */}
         <div>
            <button onClick={() => toggleGroup('workflows')} className="w-full flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 px-1 py-1 rounded">
-            {openGroups.workflows ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Logik & Jobs
+            {openGroups.workflows ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t('sidebar_extra.logic_jobs', 'Logik & Jobs')}
           </button>
           {openGroups.workflows && (
              <div className="ml-2 mt-1 space-y-1">
@@ -475,7 +485,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
                 <div className={`flex items-center justify-between px-2 py-1 hover:bg-teal-100 dark:hover:bg-teal-950/30 hover:text-teal-900 dark:hover:text-teal-200 rounded text-sm text-slate-700 dark:text-slate-300 cursor-pointer`} onClick={onSelectScheduler}>
                     <div className="flex items-center gap-2">
                         <CalendarClock size={14} className="text-teal-600 dark:text-teal-400" />
-                        <span>Zeitplaner (Jobs)</span>
+                        <span>{t('sidebar_extra.scheduler_jobs', 'Zeitplaner (Jobs)')}</span>
                     </div>
                 </div>
                 
@@ -484,10 +494,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
           )}
         </div>
 
-        {/* Pages (NEW) */}
+        {/* Pages */}
         <div>
           <button onClick={() => toggleGroup('pages')} className="w-full flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 px-1 py-1 rounded">
-            {openGroups.pages ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Pages
+            {openGroups.pages ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t('sidebar_extra.pages', 'Pages')}
           </button>
           {openGroups.pages && (
              <div className="ml-2 mt-1 space-y-1">
@@ -496,10 +506,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
           )}
         </div>
 
-        {/* Infrastruktur & Cloud (NEW) */}
+        {/* Infrastructure & Cloud */}
         <div>
           <button onClick={() => toggleGroup('infrastructure' as any)} className="w-full flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 px-1 py-1 rounded">
-            {(openGroups as any).infrastructure ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Infrastruktur & Cloud
+            {(openGroups as any).infrastructure ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {t('sidebar_extra.infrastructure', 'Infrastruktur & Cloud')}
           </button>
           {(openGroups as any).infrastructure && (
              <div className="ml-2 mt-1 space-y-1">
@@ -511,7 +521,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
                 >
                     <div className="flex items-center gap-2">
                         <Briefcase size={14} className="text-emerald-600 dark:text-emerald-400" />
-                        <span className="font-medium text-slate-800 dark:text-slate-200">Projekte & Requirements</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{t('sidebar_extra.projects_req', 'Projekte & Requirements')}</span>
                     </div>
                 </div>
 
@@ -523,7 +533,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
                 >
                     <div className="flex items-center gap-2">
                         <Server size={14} className="text-indigo-600 dark:text-indigo-400" />
-                        <span className="font-medium text-slate-800 dark:text-slate-200">DB Studio Backend (Self-Host)</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{t('sidebar_extra.backend_selfhost', 'DB Studio Backend (Self-Host)')}</span>
                     </div>
                 </div>
 
@@ -535,11 +545,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
                 >
                     <div className="flex items-center gap-2">
                         <CheckSquare size={14} className="text-emerald-600 dark:text-emerald-400" />
-                        <span className="font-medium text-slate-800 dark:text-slate-200">Roadmap &amp; Architektur Plan</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">{t('sidebar_extra.roadmap', 'Roadmap & Architektur Plan')}</span>
                     </div>
                 </div>
 
-                {/* Audit Trail / Änderungshistorie */}
+                {/* Audit Trail */}
                 <div 
                   id="sidebar_btn_audit_trail"
                   className="flex items-center justify-between px-2 py-1.5 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 rounded text-sm text-slate-700 dark:text-slate-300 cursor-pointer"
@@ -547,7 +557,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
                 >
                     <div className="flex items-center gap-2">
                         <History size={14} className="text-amber-600 dark:text-amber-400" />
-                        <span className="text-slate-700 dark:text-slate-300">Audit Trail (Änderungshistorie)</span>
+                        <span className="text-slate-700 dark:text-slate-300">{t('sidebar_extra.audit_trail', 'Audit Trail (Änderungshistorie)')}</span>
                     </div>
                 </div>
 
@@ -559,7 +569,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onSetView }) => {
                 >
                     <div className="flex items-center gap-2">
                         <Database size={14} className="text-blue-600 dark:text-blue-400" />
-                        <span className="text-slate-700 dark:text-slate-300">Team-Aufgaben & Tickets</span>
+                        <span className="text-slate-700 dark:text-slate-300">{t('sidebar_extra.tickets_board', 'Team-Aufgaben & Tickets')}</span>
                     </div>
                 </div>
              </div>

@@ -4,6 +4,7 @@ import { useProjectStore } from '../../../stores/useProjectStore';
 import { useUIStore } from '../../../stores/useUIStore';
 import { Table, Field } from '../../../types/index';
 import { getApiUrl } from '../../../stores/useConfigStore';
+import { getAuthHeaders } from '../../../stores/useAuthStore';
 
 interface BackendSyncSectionProps {
   showMessage: (title: string, message: string, type: 'info' | 'warning' | 'error' | 'success') => void;
@@ -33,7 +34,7 @@ export const BackendSyncSection: React.FC<BackendSyncSectionProps> = ({ showMess
   const loadBackendApis = async () => {
     setLoadingBackendApis(true);
     try {
-      const response = await fetch(getApiUrl('/api/backend-apis'));
+      const response = await fetch(getApiUrl('/api/backend-apis'), { headers: getAuthHeaders() });
       if (response.ok) {
         const list = await response.json();
         setBackendApis(list);
@@ -49,7 +50,9 @@ export const BackendSyncSection: React.FC<BackendSyncSectionProps> = ({ showMess
     setSelectedBackendApi(api);
     setIsEditingCache(false);
     try {
-      const response = await fetch(getApiUrl(`/api/backend-apis/${encodeURIComponent(api.name)}/data`));
+      const response = await fetch(getApiUrl(`/api/backend-apis/${encodeURIComponent(api.name)}/data`), {
+        headers: getAuthHeaders()
+      });
       if (response.ok) {
         const rows = await response.json();
         setBackendApiCacheData(rows);
@@ -65,7 +68,8 @@ export const BackendSyncSection: React.FC<BackendSyncSectionProps> = ({ showMess
     ui.addToast("Server-Synchronisierung läuft...", 'info');
     try {
       const response = await fetch(getApiUrl(`/api/backend-apis/${encodeURIComponent(apiName)}/refresh`), {
-        method: 'POST'
+        method: 'POST',
+        headers: getAuthHeaders()
       });
       if (response.ok) {
         const res = await response.json();
@@ -106,7 +110,8 @@ export const BackendSyncSection: React.FC<BackendSyncSectionProps> = ({ showMess
     if (!confirm(`Möchten Sie die Backend-Schnittstelle "${apiName}" wirklich löschen?`)) return;
     try {
       const response = await fetch(getApiUrl(`/api/backend-apis/${encodeURIComponent(apiName)}`), {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: getAuthHeaders()
       });
       if (response.ok) {
         ui.addToast(`Schnittstelle "${apiName}" erfolgreich gelöscht.`, 'success');
@@ -123,7 +128,7 @@ export const BackendSyncSection: React.FC<BackendSyncSectionProps> = ({ showMess
     try {
       const response = await fetch(getApiUrl(`/api/backend-apis/${encodeURIComponent(selectedBackendApi.name)}/data`), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(backendApiCacheData)
       });
       if (response.ok) {
@@ -146,7 +151,7 @@ export const BackendSyncSection: React.FC<BackendSyncSectionProps> = ({ showMess
     try {
       const response = await fetch(getApiUrl('/api/backend-apis'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           name: regApiName.trim(),
           url: `http://localhost:3000/api/mock-source/${regApiName}`,

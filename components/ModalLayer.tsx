@@ -1,71 +1,77 @@
 
-import React from 'react';
+import React, { Suspense } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { SaveChangesModal } from './modals/SaveChangesModal';
 import { ItemContextMenu } from './ItemContextMenu';
 import { InputModal } from './modals/InputModal';
-import { ReportWizardModal } from '../features/reports/ReportWizardModal';
-import { FormWizardModal } from '../features/forms/FormWizardModal';
 import { ConfirmationModal } from './modals/ConfirmationModal';
-import { ElectronSettingsModal } from '../features/backend/ElectronSettingsModal';
-import { SecurityManagerModal } from '../features/security/SecurityManagerModal';
-import { DeploymentModal } from '../features/backend/components/DeploymentModal';
-import { WhitelabelModal } from '../features/backend/WhitelabelModal';
-import { EnvironmentManagerModal } from '../features/backend/EnvironmentManagerModal';
-import { MigrationManagerModal } from '../features/backend/MigrationManagerModal';
-import { IntegrationsModal } from '../features/backend/IntegrationsModal';
-import { OfflineSyncGeneratorModal } from '../features/backend/components/OfflineSyncGeneratorModal';
-import { DuplicateWizard, InconsistencyWizard } from '../features/queries/wizards/QueryWizards';
-import { AppendQueryWizard } from '../features/queries/wizards/AppendQueryWizard';
-import { DeleteQueryWizard } from '../features/queries/wizards/DeleteQueryWizard'; 
-import { UpdateQueryWizard } from '../features/queries/wizards/UpdateQueryWizard';
-import { MakeTableWizard } from '../features/queries/wizards/MakeTableWizard';
-import { ExcelImportWizard } from '../features/tools/ExcelImportWizard';
-import { AccessImportWizard } from '../features/tools/AccessImportWizard';
-import { DummyDataWizard } from '../features/tools/DummyDataWizard';
-import { SharePointImportWizard } from '../features/tools/SharePointImportWizard'; 
-import { SchemaImportWizard } from '../features/tools/SchemaImportWizard'; 
 import { MessageModal } from './modals/MessageModal';
-import { ButtonInfoModal } from './modals/ButtonInfoModal';
-import { TableTemplateManagerModal } from '../features/tables/TableTemplateManagerModal';
-import { AiSchemaQueryCopilotModal } from '../features/ai/AiSchemaQueryCopilotModal';
-import { SchemaDiffModal } from '../features/schema-diff/SchemaDiffModal';
-import { OpenApiMockServerModal } from '../features/openapi/OpenApiMockServerModal';
-import { SecurityRlsModal } from '../features/security/SecurityRlsModal';
-import { AuditTrailModal } from '../features/audit-trail/AuditTrailModal';
-import { WordPressGeneratorModal } from '../features/wordpress/WordPressGeneratorModal';
-import { FullStackCodeGenModal } from '../features/codegen/FullStackCodeGenModal';
-import { NextcloudGeneratorModal } from '../features/nextcloud/NextcloudGeneratorModal';
-import { OfflineSyncDashboardModal } from '../features/offline-sync';
-import { IndustryInterfacesModal } from '../features/industry-interfaces';
-import { SqliteWasmStudioModal } from '../features/backend/sqlite/SqliteWasmStudioModal';
-import { LocalOllamaCopilotModal } from '../features/ai/components/LocalOllamaCopilotModal';
-import { PluginGeneratorModal } from '../features/generators/PluginGeneratorModal';
-import { BaaSExportModal } from '../features/backend/plugins/BaaSExportModal';
-import { CollaborativeP2PModal } from '../features/collaboration/components/CollaborativeP2PModal';
-import { MobileWrapperExportModal } from '../features/generators/MobileWrapperExportModal';
-import { SyncMatrixModal } from '../features/sync-matrix';
-import { DockerCloudDeployerModal } from '../features/deployment';
-import { ExcelExportModal } from '../features/excel-engine';
-import { AutomationExportModal } from '../features/automation/components/AutomationExportModal';
-import { WebhookIngestionModal } from '../features/webhooks/components/WebhookIngestionModal';
-import { CicdPipelineModal } from '../features/deployment/components/CicdPipelineModal';
-import { AccessMdbMigrationModal } from '../features/access-migration/components/AccessMdbMigrationModal';
-import { AstCodeSyncModal } from '../features/ast-sync/components/AstCodeSyncModal';
-import { EfCoreExportModal } from '../features/generators/EfCoreExportModal';
-import { DesktopPackageModal } from '../features/generators/DesktopPackageModal';
-import { WhitelabelDocGeneratorModal } from '../features/agency/WhitelabelDocGeneratorModal';
-import { ClientApprovalPreviewModal } from '../features/agency/ClientApprovalPreviewModal';
-import { OpenApiPostmanExportModal } from '../features/agency/OpenApiPostmanExportModal';
-import { CsvMigrationWizardModal } from '../features/agency/CsvMigrationWizardModal';
-import { ProjectMergeModal } from '../features/projects/merger/ProjectMergeModal';
-import { DachTemplateHubModal } from '../features/templates/DachTemplateHubModal';
-import { MultiFormatSmartImportWizard } from '../features/tools/MultiFormatSmartImportWizard';
-import { BridgeRunnerModal } from './modals/BridgeRunnerModal';
-import { CodeGenDisclaimerModal } from './modals/CodeGenDisclaimerModal';
+import { LazyFallback } from './common/LazyFallback';
+import {
+  ReportWizardModal,
+  FormWizardModal,
+  ElectronSettingsModal,
+  SecurityManagerModal,
+  DeploymentModal,
+  WhitelabelModal,
+  EnvironmentManagerModal,
+  MigrationManagerModal,
+  IntegrationsModal,
+  OfflineSyncGeneratorModal,
+  DuplicateWizard,
+  InconsistencyWizard,
+  AppendQueryWizard,
+  DeleteQueryWizard,
+  UpdateQueryWizard,
+  MakeTableWizard,
+  ExcelImportWizard,
+  AccessImportWizard,
+  DummyDataWizard,
+  SharePointImportWizard,
+  SchemaImportWizard,
+  ButtonInfoModal,
+  TableTemplateManagerModal,
+  AiSchemaQueryCopilotModal,
+  SchemaDiffModal,
+  OpenApiMockServerModal,
+  SecurityRlsModal,
+  AuditTrailModal,
+  WordPressGeneratorModal,
+  FullStackCodeGenModal,
+  NextcloudGeneratorModal,
+  OfflineSyncDashboardModal,
+  IndustryInterfacesModal,
+  SqliteWasmStudioModal,
+  LocalOllamaCopilotModal,
+  PluginGeneratorModal,
+  BaaSExportModal,
+  CollaborativeP2PModal,
+  MobileWrapperExportModal,
+  SyncMatrixModal,
+  DockerCloudDeployerModal,
+  ExcelExportModal,
+  AutomationExportModal,
+  WebhookIngestionModal,
+  CicdPipelineModal,
+  AccessMdbMigrationModal,
+  AstCodeSyncModal,
+  EfCoreExportModal,
+  DesktopPackageModal,
+  WhitelabelDocGeneratorModal,
+  ClientApprovalPreviewModal,
+  OpenApiPostmanExportModal,
+  CsvMigrationWizardModal,
+  ProjectMergeModal,
+  DachTemplateHubModal,
+  MultiFormatSmartImportWizard,
+  BridgeRunnerModal,
+  CodeGenDisclaimerModal
+} from './modals/lazyModals';
 import { createTableFromTemplate } from '../services/tableTemplateService';
 import { useProjectStore } from '../stores/useProjectStore';
 import { useBridgeStore } from '../stores/useBridgeStore';
 import { useUIStore } from '../stores/useUIStore';
+import { useDisclaimerStore } from '../stores/useDisclaimerStore';
 import { DbType } from '../types/index';
 
 interface ModalLayerProps {
@@ -79,15 +85,179 @@ interface ModalLayerProps {
 }
 
 export const ModalLayer: React.FC<ModalLayerProps> = (props) => {
-  const store = useProjectStore();
-  const ui = useUIStore();
-  const { isRunnerModalOpen, setRunnerModalOpen } = useBridgeStore();
-  
+  const store = useProjectStore(
+    useShallow((s) => ({
+      projectName: s.projectName,
+      tables: s.tables,
+      queries: s.queries,
+      reports: s.reports,
+      forms: s.forms,
+      relationships: s.relationships,
+      backendConfig: s.backendConfig,
+      lastSnapshot: s.lastSnapshot,
+      setBackendConfig: s.setBackendConfig,
+      setTables: s.setTables,
+      addTable: s.addTable,
+      updateTable: s.updateTable,
+      setQueries: s.setQueries,
+      setReports: s.setReports,
+      setForms: s.setForms,
+      setRelationships: s.setRelationships,
+      snapshot: s.snapshot
+    }))
+  );
+
+  const ui = useUIStore(
+    useShallow((s) => ({
+      currentView: s.currentView,
+      savePrompt: s.savePrompt,
+      activeObject: s.activeObject,
+      setActiveObject: s.setActiveObject,
+      setIsDirty: s.setIsDirty,
+      itemContextMenu: s.itemContextMenu,
+      setItemContextMenu: s.setItemContextMenu,
+      nameInput: s.nameInput,
+      showReportWizard: s.showReportWizard,
+      setShowReportWizard: s.setShowReportWizard,
+      showFormWizard: s.showFormWizard,
+      setShowFormWizard: s.setShowFormWizard,
+      showSecurityManager: s.showSecurityManager,
+      setShowSecurityManager: s.setShowSecurityManager,
+      securityManagerTab: s.securityManagerTab,
+      setSecurityManagerTab: s.setSecurityManagerTab,
+      activeWizard: s.activeWizard,
+      setActiveWizard: s.setActiveWizard,
+      confirmationModal: s.confirmationModal,
+      setConfirmationModal: s.setConfirmationModal,
+      showElectronSettings: s.showElectronSettings,
+      setShowElectronSettings: s.setShowElectronSettings,
+      showDeploymentModal: s.showDeploymentModal,
+      setShowDeploymentModal: s.setShowDeploymentModal,
+      setFormActionTrigger: s.setFormActionTrigger,
+      showWhitelabelModal: s.showWhitelabelModal,
+      setShowWhitelabelModal: s.setShowWhitelabelModal,
+      showEnvModal: s.showEnvModal,
+      setShowEnvModal: s.setShowEnvModal,
+      showMigrationModal: s.showMigrationModal,
+      setShowMigrationModal: s.setShowMigrationModal,
+      showIntegrationsModal: s.showIntegrationsModal,
+      setShowIntegrationsModal: s.setShowIntegrationsModal,
+      showExcelWizard: s.showExcelWizard,
+      setShowExcelWizard: s.setShowExcelWizard,
+      showOfflineSyncModal: s.showOfflineSyncModal,
+      setShowOfflineSyncModal: s.setShowOfflineSyncModal,
+      showAccessWizard: s.showAccessWizard,
+      setShowAccessWizard: s.setShowAccessWizard,
+      showDummyDataWizard: s.showDummyDataWizard,
+      setShowDummyDataWizard: s.setShowDummyDataWizard,
+      showSharePointWizard: s.showSharePointWizard,
+      setShowSharePointWizard: s.setShowSharePointWizard,
+      showSchemaWizard: s.showSchemaWizard,
+      setShowSchemaWizard: s.setShowSchemaWizard,
+      showButtonInfoModal: s.showButtonInfoModal,
+      setShowButtonInfoModal: s.setShowButtonInfoModal,
+      showTableTemplateManager: s.showTableTemplateManager,
+      setShowTableTemplateManager: s.setShowTableTemplateManager,
+      saveTableAsTemplateModal: s.saveTableAsTemplateModal,
+      setSaveTableAsTemplateModal: s.setSaveTableAsTemplateModal,
+      showAiCopilotModal: s.showAiCopilotModal,
+      setShowAiCopilotModal: s.setShowAiCopilotModal,
+      aiCopilotTab: s.aiCopilotTab,
+      showSchemaDiffModal: s.showSchemaDiffModal,
+      setShowSchemaDiffModal: s.setShowSchemaDiffModal,
+      showOpenApiModal: s.showOpenApiModal,
+      setShowOpenApiModal: s.setShowOpenApiModal,
+      showSecurityRlsModal: s.showSecurityRlsModal,
+      setShowSecurityRlsModal: s.setShowSecurityRlsModal,
+      showAuditTrailModal: s.showAuditTrailModal,
+      setShowAuditTrailModal: s.setShowAuditTrailModal,
+      showWordPressModal: s.showWordPressModal,
+      setShowWordPressModal: s.setShowWordPressModal,
+      showFullStackCodeGenModal: s.showFullStackCodeGenModal,
+      setShowFullStackCodeGenModal: s.setShowFullStackCodeGenModal,
+      showNextcloudModal: s.showNextcloudModal,
+      setShowNextcloudModal: s.setShowNextcloudModal,
+      showConstructionOfflineModal: s.showConstructionOfflineModal,
+      setShowConstructionOfflineModal: s.setShowConstructionOfflineModal,
+      showIndustryInterfacesModal: s.showIndustryInterfacesModal,
+      setShowIndustryInterfacesModal: s.setShowIndustryInterfacesModal,
+      showSqliteWasmModal: s.showSqliteWasmModal,
+      setShowSqliteWasmModal: s.setShowSqliteWasmModal,
+      pendingSqliteFile: s.pendingSqliteFile,
+      setPendingSqliteFile: s.setPendingSqliteFile,
+      showOllamaModal: s.showOllamaModal,
+      setShowOllamaModal: s.setShowOllamaModal,
+      showPluginGeneratorModal: s.showPluginGeneratorModal,
+      setShowPluginGeneratorModal: s.setShowPluginGeneratorModal,
+      showBaaSExportModal: s.showBaaSExportModal,
+      setShowBaaSExportModal: s.setShowBaaSExportModal,
+      showCollaborativeP2PModal: s.showCollaborativeP2PModal,
+      setShowCollaborativeP2PModal: s.setShowCollaborativeP2PModal,
+      showMobileWrapperModal: s.showMobileWrapperModal,
+      setShowMobileWrapperModal: s.setShowMobileWrapperModal,
+      showSyncMatrixModal: s.showSyncMatrixModal,
+      setShowSyncMatrixModal: s.setShowSyncMatrixModal,
+      showDockerDeployerModal: s.showDockerDeployerModal,
+      setShowDockerDeployerModal: s.setShowDockerDeployerModal,
+      showExcelExportModal: s.showExcelExportModal,
+      setShowExcelExportModal: s.setShowExcelExportModal,
+      excelExportTableId: s.excelExportTableId,
+      setExcelExportTableId: s.setExcelExportTableId,
+      showAutomationModal: s.showAutomationModal,
+      setShowAutomationModal: s.setShowAutomationModal,
+      showWebhookHubModal: s.showWebhookHubModal,
+      setShowWebhookHubModal: s.setShowWebhookHubModal,
+      showCicdPipelineModal: s.showCicdPipelineModal,
+      setShowCicdPipelineModal: s.setShowCicdPipelineModal,
+      showAccessMdbModal: s.showAccessMdbModal,
+      setShowAccessMdbModal: s.setShowAccessMdbModal,
+      pendingAccessFile: s.pendingAccessFile,
+      setPendingAccessFile: s.setPendingAccessFile,
+      showAstCodeSyncModal: s.showAstCodeSyncModal,
+      setShowAstCodeSyncModal: s.setShowAstCodeSyncModal,
+      showEfCoreModal: s.showEfCoreModal,
+      setShowEfCoreModal: s.setShowEfCoreModal,
+      showDesktopPackagingModal: s.showDesktopPackagingModal,
+      setShowDesktopPackagingModal: s.setShowDesktopPackagingModal,
+      showWhitelabelDocModal: s.showWhitelabelDocModal,
+      setShowWhitelabelDocModal: s.setShowWhitelabelDocModal,
+      showClientApprovalModal: s.showClientApprovalModal,
+      setShowClientApprovalModal: s.setShowClientApprovalModal,
+      showOpenApiExporterModal: s.showOpenApiExporterModal,
+      setShowOpenApiExporterModal: s.setShowOpenApiExporterModal,
+      showCsvMigrationModal: s.showCsvMigrationModal,
+      setShowCsvMigrationModal: s.setShowCsvMigrationModal,
+      showProjectMergeModal: s.showProjectMergeModal,
+      setShowProjectMergeModal: s.setShowProjectMergeModal,
+      showDachTemplateHubModal: s.showDachTemplateHubModal,
+      setShowDachTemplateHubModal: s.setShowDachTemplateHubModal,
+      showMultiFormatImportModal: s.showMultiFormatImportModal,
+      setShowMultiFormatImportModal: s.setShowMultiFormatImportModal,
+      multiFormatImportTableId: s.multiFormatImportTableId,
+      setMultiFormatImportTableId: s.setMultiFormatImportTableId,
+      messageModal: s.messageModal,
+      closeMessage: s.closeMessage,
+      showMessage: s.showMessage,
+      setCurrentView: s.setCurrentView,
+      addToast: s.addToast,
+      setIsBackstageOpen: s.setIsBackstageOpen,
+      setBackstageActiveTab: s.setBackstageActiveTab
+    }))
+  );
+
+  const { isRunnerModalOpen, setRunnerModalOpen } = useBridgeStore(
+    useShallow((s) => ({
+      isRunnerModalOpen: s.isRunnerModalOpen,
+      setRunnerModalOpen: s.setRunnerModalOpen
+    }))
+  );
+  const isDisclaimerModalOpen = useDisclaimerStore((s) => s.isModalOpen);
+
   const { 
     tables, queries, reports, forms, relationships, backendConfig, setBackendConfig,
     addTable, updateTable, setQueries, setReports, setForms, snapshot, lastSnapshot
   } = store;
-  
+
   const { 
     savePrompt, activeObject, itemContextMenu, setItemContextMenu, nameInput,
     showReportWizard, setShowReportWizard, showFormWizard, setShowFormWizard,
@@ -148,6 +318,7 @@ export const ModalLayer: React.FC<ModalLayerProps> = (props) => {
         />
       )}
 
+      <Suspense fallback={<LazyFallback variant="modal" label="Dialog wird geladen..." />}>
       {showReportWizard && (
         <ReportWizardModal 
           tables={tables} 
@@ -713,17 +884,20 @@ export const ModalLayer: React.FC<ModalLayerProps> = (props) => {
       )}
 
       {/* Local Execution Bridge Runner & Live Console Modal */}
-      <BridgeRunnerModal 
-        isOpen={isRunnerModalOpen}
-        onClose={() => setRunnerModalOpen(false)}
-        onOpenSettings={() => {
-          ui.setIsBackstageOpen(true);
-          ui.setBackstageActiveTab('optionen');
-        }}
-      />
+      {isRunnerModalOpen && (
+        <BridgeRunnerModal 
+          isOpen={isRunnerModalOpen}
+          onClose={() => setRunnerModalOpen(false)}
+          onOpenSettings={() => {
+            ui.setIsBackstageOpen(true);
+            ui.setBackstageActiveTab('optionen');
+          }}
+        />
+      )}
 
       {/* Code Generation & Liability Disclaimer Modal */}
-      <CodeGenDisclaimerModal />
+      {isDisclaimerModalOpen && <CodeGenDisclaimerModal />}
+      </Suspense>
     </>
   );
 };

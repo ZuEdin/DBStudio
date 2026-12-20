@@ -21,3 +21,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment & local runtime server state
+.env
+.env.*.local
+data/server_store.json
+data/server_store.json.tmp
+data/backend_api_configs.json
+data/sent_emails.json
+data/api_cache_*.json

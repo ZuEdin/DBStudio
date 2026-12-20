@@ -1,36 +1,78 @@
 import path from "path";
 import fs from "fs";
+import {
+  assertSafeExternalUrl,
+  decryptSecret,
+  encryptSecret,
+  maskSecretValue,
+  resolveConfinedPath
+} from "./security";
 
 // Ensure data folder exists
-export const DATA_DIR = path.join(process.cwd(), "data");
+export const DATA_DIR = path.resolve(process.cwd(), "data");
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-export const API_CONFIG_FILE = path.join(DATA_DIR, "backend_api_configs.json");
-export const SENT_EMAILS_FILE = path.join(DATA_DIR, "sent_emails.json");
+export const API_CONFIG_FILE = resolveConfinedPath(DATA_DIR, "backend_api_configs.json");
+export const SENT_EMAILS_FILE = resolveConfinedPath(DATA_DIR, "sent_emails.json");
 
 export const getCacheFilePath = (name: string) => {
-  const safeName = name.toLowerCase().replace(/[^a-z0-9]/g, "_");
-  return path.join(DATA_DIR, `api_cache_${safeName}.json`);
+  const safeName = String(name || "default").toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 80);
+  return resolveConfinedPath(DATA_DIR, `api_cache_${safeName || "default"}.json`);
 };
 
-// Helper to load registered API configurations
+// Encrypt sensitive fields before writing to disk
+function encryptConfigSecrets(config: any): any {
+  return {
+    ...config,
+    authApiKeyValue: encryptSecret(config.authApiKeyValue),
+    authBearerToken: encryptSecret(config.authBearerToken),
+    authPassword: encryptSecret(config.authPassword)
+  };
+}
+
+// Decrypt sensitive fields in memory for server-side outbound requests
+function decryptConfigSecrets(config: any): any {
+  return {
+    ...config,
+    authApiKeyValue: decryptSecret(config.authApiKeyValue),
+    authBearerToken: decryptSecret(config.authBearerToken),
+    authPassword: decryptSecret(config.authPassword)
+  };
+}
+
+// Mask sensitive fields before returning configs to client browsers
+export function sanitizeApiConfigForClient(config: any): any {
+  return {
+    ...config,
+    authApiKeyValue: maskSecretValue(config.authApiKeyValue),
+    authBearerToken: maskSecretValue(config.authBearerToken),
+    authPassword: maskSecretValue(config.authPassword)
+  };
+}
+
+// Helper to load registered API configurations (decrypted for internal server use)
 export const loadApiConfigs = (): any[] => {
   if (!fs.existsSync(API_CONFIG_FILE)) return [];
   try {
     const content = fs.readFileSync(API_CONFIG_FILE, "utf-8");
-    return JSON.parse(content) || [];
+    const parsed = JSON.parse(content);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(decryptConfigSecrets);
   } catch (e) {
     console.error("Error loading API configs:", e);
     return [];
   }
 };
 
-// Helper to save API configurations
+// Helper to save API configurations (secrets encrypted at rest with AES-256-GCM)
 export const saveApiConfigs = (configs: any[]) => {
   try {
-    fs.writeFileSync(API_CONFIG_FILE, JSON.stringify(configs, null, 2), "utf-8");
+    const encrypted = configs.map(encryptConfigSecrets);
+    const tmpFile = resolveConfinedPath(DATA_DIR, "backend_api_configs.json.tmp");
+    fs.writeFileSync(tmpFile, JSON.stringify(encrypted, null, 2), { encoding: "utf-8", mode: 0o600 });
+    fs.renameSync(tmpFile, API_CONFIG_FILE);
   } catch (e) {
     console.error("Error saving API configs:", e);
   }
@@ -38,9 +80,7 @@ export const saveApiConfigs = (configs: any[]) => {
 
 // Lightweight XML-to-JSON parser and normalizer helpers for Backend XML API support
 export function parseXmlString(xml: string): any {
-  // Strip XML header
   xml = xml.replace(/<\?xml[^>]*\?>/g, "");
-  // Strip comments
   xml = xml.replace(/<!--[\s\S]*?-->/g, "");
 
   const parseNode = (str: string): any => {
@@ -53,10 +93,7 @@ export function parseXmlString(xml: string): any {
       hasChildren = true;
       const tagName = match[1] || match[4];
       const content = match[3] || "";
-
-      // Remove namespace prefix for clean keys (e.g. d:Title -> Title)
       const cleanTagName = tagName.includes(":") ? tagName.split(":")[1] : tagName;
-
       const childObj = parseNode(content);
 
       if (tags[cleanTagName] === undefined) {
@@ -84,9 +121,8 @@ export function parseXmlString(xml: string): any {
 }
 
 export function normalizeParsedXml(obj: any): any[] {
-  if (!obj || typeof obj !== 'object') return [];
+  if (!obj || typeof obj !== "object") return [];
 
-  // SharePoint / Atom feed
   const feedNode = obj.feed || obj;
   if (feedNode && feedNode.entry) {
     const entries = Array.isArray(feedNode.entry) ? feedNode.entry : [feedNode.entry];
@@ -95,19 +131,18 @@ export function normalizeParsedXml(obj: any): any[] {
     });
   }
 
-  // Generic XML array extraction
   const arrays: any[][] = [];
   const searchArrays = (current: any) => {
-    if (!current || typeof current !== 'object') return;
+    if (!current || typeof current !== "object") return;
     for (const key in current) {
       if (Array.isArray(current[key])) {
         arrays.push(current[key]);
-      } else if (typeof current[key] === 'object') {
+      } else if (typeof current[key] === "object") {
         searchArrays(current[key]);
       }
     }
   };
-  
+
   searchArrays(obj);
   if (arrays.length > 0) {
     arrays.sort((a, b) => b.length - a.length);
@@ -117,11 +152,11 @@ export function normalizeParsedXml(obj: any): any[] {
   return [obj];
 }
 
-// Helper to fetch from external API on the server
+// Helper to fetch from external API on the server (with URL safety checks & timeout)
 export async function fetchExternalApi(
-  url: string, 
-  method: string, 
-  headersStr?: string, 
+  url: string,
+  method: string,
+  headersStr?: string,
   queryParams?: any[],
   auth?: {
     authType?: string;
@@ -134,61 +169,72 @@ export async function fetchExternalApi(
     authPassword?: string;
   }
 ) {
-  let finalUrl = url;
-  const searchParams = new URLSearchParams();
+  // Validate target URL before attaching any query params or secrets
+  const safeBaseUrl = await assertSafeExternalUrl(url);
 
   if (queryParams && queryParams.length > 0) {
-    queryParams.forEach(p => {
+    queryParams.forEach((p) => {
       const isParamActive = p.isActive !== false;
       const paramKey = p.key || p.name;
       if (isParamActive && paramKey && p.value !== undefined) {
-        searchParams.append(paramKey, p.value);
+        safeBaseUrl.searchParams.append(paramKey, String(p.value));
       }
     });
   }
 
   // Inject Api Key if location is query
-  if (auth && auth.authType === 'apiKey' && auth.authApiKeyLocation === 'query' && auth.authApiKeyName) {
-    searchParams.append(auth.authApiKeyName, auth.authApiKeyValue || '');
-  }
-
-  const qs = searchParams.toString();
-  if (qs) {
-    finalUrl += (finalUrl.includes('?') ? '&' : '?') + qs;
+  if (auth && auth.authType === "apiKey" && auth.authApiKeyLocation === "query" && auth.authApiKeyName) {
+    safeBaseUrl.searchParams.append(auth.authApiKeyName, auth.authApiKeyValue || "");
   }
 
   let headersObj: Record<string, string> = {
-    'Accept': 'application/json, application/xml, text/xml, */*',
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) DB-Studio-Pro/1.0'
+    Accept: "application/json, application/xml, text/xml, */*",
+    "User-Agent": "DB-Studio-Pro/2.5"
   };
 
   if (headersStr) {
     try {
-      const parsed = typeof headersStr === 'string' ? JSON.parse(headersStr) : headersStr;
-      headersObj = { ...headersObj, ...parsed };
-    } catch (e) {
-      // ignore
+      const parsed = typeof headersStr === "string" ? JSON.parse(headersStr) : headersStr;
+      if (parsed && typeof parsed === "object") {
+        headersObj = { ...headersObj, ...parsed };
+      }
+    } catch {
+      // ignore invalid JSON headers
     }
   }
 
   // Inject auth headers if configured
   if (auth) {
-    if (auth.authType === 'bearer' && auth.authBearerToken) {
-      headersObj['Authorization'] = `Bearer ${auth.authBearerToken}`;
-    } else if (auth.authType === 'apiKey' && auth.authApiKeyLocation === 'header' && auth.authApiKeyName) {
-      const prefix = auth.authApiKeyPrefix || '';
-      headersObj[auth.authApiKeyName] = `${prefix}${auth.authApiKeyValue || ''}`;
-    } else if (auth.authType === 'basic' && (auth.authUsername || auth.authPassword)) {
-      const credentials = `${auth.authUsername || ''}:${auth.authPassword || ''}`;
-      const encoded = Buffer.from(credentials).toString('base64');
-      headersObj['Authorization'] = `Basic ${encoded}`;
+    if (auth.authType === "bearer" && auth.authBearerToken) {
+      headersObj["Authorization"] = `Bearer ${auth.authBearerToken}`;
+    } else if (auth.authType === "apiKey" && auth.authApiKeyLocation === "header" && auth.authApiKeyName) {
+      const prefix = auth.authApiKeyPrefix || "";
+      headersObj[auth.authApiKeyName] = `${prefix}${auth.authApiKeyValue || ""}`;
+    } else if (auth.authType === "basic" && (auth.authUsername || auth.authPassword)) {
+      const credentials = `${auth.authUsername || ""}:${auth.authPassword || ""}`;
+      const encoded = Buffer.from(credentials).toString("base64");
+      headersObj["Authorization"] = `Basic ${encoded}`;
     }
   }
 
-  const response = await fetch(finalUrl, {
-    method: method || 'GET',
-    headers: headersObj
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  let response: globalThis.Response;
+  try {
+    response = await fetch(safeBaseUrl.toString(), {
+      method: method || "GET",
+      headers: headersObj,
+      signal: controller.signal,
+      redirect: "manual"
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error(`Weiterleitungen (HTTP ${response.status}) werden aus Sicherheitsgründen nicht automatisch verfolgt.`);
+  }
 
   if (!response.ok) {
     throw new Error(`External API returned status ${response.status}`);
@@ -196,25 +242,22 @@ export async function fetchExternalApi(
 
   const textData = await response.text();
   const trimmed = textData.trim();
-  
+
   let rows: any[] = [];
 
-  // Auto-detect format
-  if (trimmed.startsWith('<')) {
-    console.log(`[Backend API] XML response detected. Parsing...`);
+  if (trimmed.startsWith("<")) {
     const parsedXml = parseXmlString(trimmed);
     rows = normalizeParsedXml(parsedXml);
   } else {
     const rawData = JSON.parse(trimmed);
-    // Extract array if nested (e.g. dummyjson.com returns { products: [...] })
     if (Array.isArray(rawData)) {
       rows = rawData;
-    } else if (rawData && typeof rawData === 'object') {
-      const arrayKey = Object.keys(rawData).find(key => Array.isArray(rawData[key]));
+    } else if (rawData && typeof rawData === "object") {
+      const arrayKey = Object.keys(rawData).find((key) => Array.isArray(rawData[key]));
       if (arrayKey) {
         rows = rawData[arrayKey];
       } else {
-        rows = [rawData]; // Wrap single object
+        rows = [rawData];
       }
     }
   }

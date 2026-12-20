@@ -2,6 +2,7 @@
 import { Project, Collaborator, LockInfo } from '../types/index';
 import { DbType } from '../types/index';
 import { getApiUrl } from '../stores/useConfigStore';
+import { getAuthHeaders } from '../stores/useAuthStore';
 
 // SERVICE: Interaction with DB Studio Pro Server & Team Cloud API
 
@@ -13,7 +14,7 @@ let mockLocks: Record<string, LockInfo> = {
 export const cloudService = {
     async getProjects(): Promise<Project[]> {
         try {
-            const res = await fetch(getApiUrl('/api/team/projects'), { credentials: 'include' });
+            const res = await fetch(getApiUrl('/api/team/projects'), { headers: getAuthHeaders() });
             if (res.ok) {
                 const teamProjs = await res.json();
                 if (Array.isArray(teamProjs) && teamProjs.length > 0) {
@@ -49,7 +50,7 @@ export const cloudService = {
                 : `${ownerName.toLowerCase().replace(/[^a-z0-9.]/g, '')}@firma.de`;
             const res = await fetch(getApiUrl('/api/team/projects'), {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
                     id: project.id,
                     name: project.name,
@@ -61,8 +62,7 @@ export const cloudService = {
                     ownerName: ownerName,
                     ownerEmail: ownerEmail,
                     data: project.data
-                }),
-                credentials: 'include'
+                })
             });
             if (res.ok) {
                 const created = await res.json();
@@ -82,7 +82,7 @@ export const cloudService = {
         try {
             const res = await fetch(getApiUrl(`/api/team/projects/${id}`), {
                 method: 'DELETE',
-                credentials: 'include'
+                headers: getAuthHeaders()
             });
             return res.ok;
         } catch (e) {

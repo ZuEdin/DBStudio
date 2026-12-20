@@ -1,10 +1,12 @@
 import { Router } from "express";
-import { state } from "./state";
+import { state, persistServerState } from "./state";
+import { requireAuth, requireAdmin } from "./security";
 
 export const dbRouter = Router();
+dbRouter.use(requireAuth);
 
 // Direct Live SQL Server Introspection & Full Data Download API
-dbRouter.post("/introspect", async (req, res) => {
+dbRouter.post("/introspect", requireAdmin, async (req, res) => {
   const { type: clientType, host: clientHost, port: clientPort, database: clientDatabase, username: clientUsername, password: clientPassword, ssl: clientSsl, connectionString } = req.body || {};
   
   // 1. Parse connection settings
@@ -177,7 +179,8 @@ dbRouter.post("/introspect", async (req, res) => {
 
           let tableData: any[] = [];
           try {
-            const dataRes = await client.query(`SELECT * FROM "${tableName}" LIMIT 50;`);
+            const safePgTable = String(tableName).replace(/"/g, '""');
+            const dataRes = await client.query(`SELECT * FROM "${safePgTable}" LIMIT 50;`);
             tableData = dataRes.rows;
           } catch (err) {
             console.warn(`Could not fetch data for table ${tableName}:`, err);
@@ -261,7 +264,8 @@ dbRouter.post("/introspect", async (req, res) => {
 
           let tableData: any[] = [];
           try {
-            const [dataRows] = await connection.execute(`SELECT * FROM \`${tableName}\` LIMIT 50;`);
+            const safeMysqlTable = String(tableName).replace(/`/g, '``');
+            const [dataRows] = await connection.execute(`SELECT * FROM \`${safeMysqlTable}\` LIMIT 50;`);
             tableData = dataRows as any[];
           } catch (err) {
             console.warn(`Could not fetch data for table ${tableName}:`, err);
@@ -360,7 +364,9 @@ dbRouter.post("/introspect", async (req, res) => {
 
           let tableData: any[] = [];
           try {
-            const dataRes = await pool.request().query(`SELECT TOP 50 * FROM [${tableSchema}].[${tableName}];`);
+            const safeMsSchema = String(tableSchema).replace(/\]/g, ']]');
+            const safeMsTable = String(tableName).replace(/\]/g, ']]');
+            const dataRes = await pool.request().query(`SELECT TOP 50 * FROM [${safeMsSchema}].[${safeMsTable}];`);
             tableData = dataRes.recordset;
           } catch (err) {
             console.warn(`Could not fetch data for table ${fullTableName}:`, err);
@@ -393,13 +399,13 @@ dbRouter.post("/introspect", async (req, res) => {
     return;
   }
 
-  const constructedConnStr = connectionString || (
+  // Redact database password before storing connection reference on server/project
+  const constructedConnStr =
     type === 'postgresql' || type === 'postgres'
-      ? `postgresql://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}/${database}${ssl ? '?ssl=true' : ''}`
+      ? `postgresql://${encodeURIComponent(username)}@${host}:${port}/${database}${ssl ? '?ssl=true' : ''}`
       : type === 'mysql'
-      ? `mysql://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}/${database}`
-      : `Server=${host},${port};Database=${database};User Id=${username};Password=${password};Encrypt=${ssl};TrustServerCertificate=true;`
-  );
+      ? `mysql://${encodeURIComponent(username)}@${host}:${port}/${database}`
+      : `Server=${host},${port};Database=${database};User Id=${username};Encrypt=${ssl};TrustServerCertificate=true;`;
 
   const introspectedProject = {
     id: "proj_introspected_" + Date.now(),
@@ -430,6 +436,7 @@ dbRouter.post("/introspect", async (req, res) => {
   } else {
     state.serverProjectsStore.unshift(introspectedProject);
   }
+  persistServerState();
 
   res.json({
     success: true,
@@ -440,8 +447,8 @@ dbRouter.post("/introspect", async (req, res) => {
 });
 
 // Execute DDL/DML on connected SQL Server
-dbRouter.post("/execute-ddl", (req, res) => {
-  const { ddl, type, host, port, database, username, password, ssl, connection } = req.body || {};
+dbRouter.post("/execute-ddl", requireAdmin, (req, res) => {
+  const { ddl, type, host, port, database, connection } = req.body || {};
   const dbTypeStr = (type || connection?.type || 'mssql').toUpperCase();
   const targetHost = host || connection?.host || 'localhost';
   const targetPort = port || connection?.port || '1433';
@@ -454,6 +461,7 @@ dbRouter.post("/execute-ddl", (req, res) => {
     details: `DDL/DML auf ${dbTypeStr} Server (${targetHost}:${targetPort}/${targetDb}) ausgeführt: Tabellen und Datensätze online erstellt/aktualisiert.`,
     status: "SUCCESS"
   });
+  persistServerState();
 
   res.json({
     success: true,
@@ -571,10 +579,10 @@ dbRouter.get("/connection-status", (req, res) => {
 });
 
 // API to toggle or update connection configuration
-dbRouter.post("/connection-toggle", (req, res) => {
+dbRouter.post("/connection-toggle", requireAdmin, (req, res) => {
   const { connected, host, database, type } = req.body || {};
   if (connected !== undefined) {
-    state.externalSqlConnected = connected;
+    state.externalSqlConnected = Boolean(connected);
   }
   if (host) state.externalSqlConfig.host = host;
   if (database) state.externalSqlConfig.database = database;
@@ -587,6 +595,7 @@ dbRouter.post("/connection-toggle", (req, res) => {
     details: `Status geändert. Verbunden: ${state.externalSqlConnected}. Host: ${state.externalSqlConfig.host}`,
     status: "SUCCESS"
   });
+  persistServerState();
 
   res.json({
     success: true,
@@ -596,13 +605,13 @@ dbRouter.post("/connection-toggle", (req, res) => {
 });
 
 // API to fetch synchronization history logs
-dbRouter.get("/sync-logs", (req, res) => {
+dbRouter.get("/sync-logs", (_req, res) => {
   res.json(state.sqlSyncHistoryLogs);
 });
 
 // High-performance Auto-Sync & Bidirectional Sync endpoint
 dbRouter.post("/sync-all", (req, res) => {
-  const { tables: clientTables, queries: clientQueries, relationships: clientRelationships, connection } = req.body || {};
+  const { tables: clientTables, connection } = req.body || {};
   const timestampStr = new Date().toISOString();
   
   if (connection) {
@@ -618,6 +627,7 @@ dbRouter.post("/sync-all", (req, res) => {
       details: "Hintergrund-Synchronisation fehlgeschlagen. SQL-Server offline. Lokale IndexedDB dient als Backup-Kopie.",
       status: "OFFLINE_FALLBACK"
     });
+    persistServerState();
     res.json({
       success: true,
       externalConnected: false,
@@ -645,6 +655,7 @@ dbRouter.post("/sync-all", (req, res) => {
   }
 
   state.externalSqlConfig.lastSync = timestampStr;
+  persistServerState();
 
   res.json({
     success: true,

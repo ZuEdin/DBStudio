@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Chat, ChatMessage } from '../types/index';
 import { useUIStore } from '../stores/useUIStore';
-import { useAuthStore } from '../stores/useAuthStore';
+import { useAuthStore, getAuthHeaders } from '../stores/useAuthStore';
 import { getApiUrl } from '../stores/useConfigStore';
 
 export const useChatState = () => {
@@ -13,11 +13,12 @@ export const useChatState = () => {
   const [chats, setChats] = useState<Chat[]>([]);
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
 
-  // Fetch registered team members from Backend
+  // Fetch registered team members from Backend (only when signed in)
   useEffect(() => {
+    if (!user) return;
     const fetchTeamMembers = async () => {
       try {
-        const res = await fetch(getApiUrl('/api/team/members'));
+        const res = await fetch(getApiUrl('/api/team/members'), { headers: getAuthHeaders() });
         if (res.ok) {
           const data = await res.json();
           setTeamMembers(data);
@@ -33,7 +34,7 @@ export const useChatState = () => {
       const interval = setInterval(fetchTeamMembers, 5000);
       return () => clearInterval(interval);
     }
-  }, [isChatOpen]);
+  }, [isChatOpen, user]);
 
   // Synchronize chats with actual team members dynamically
   useEffect(() => {
@@ -45,7 +46,7 @@ export const useChatState = () => {
     const syncChatsWithTeam = async () => {
       let backendMessages: any[] = [];
       try {
-         const res = await fetch(getApiUrl('/api/chat/messages'));
+         const res = await fetch(getApiUrl('/api/chat/messages'), { headers: getAuthHeaders() });
          if (res.ok) {
            backendMessages = await res.json();
          }
@@ -93,7 +94,7 @@ export const useChatState = () => {
           type: 'private',
           name: member.name,
           participants: [currentMeEmail, memberEmail],
-          isOnline: member.source && (member.source.includes('AD') || member.email === 'zuboedin@gmail.com'),
+          isOnline: Boolean(member.source && member.source.includes('AD')),
           messages: privateMessages,
           unreadCount: 0
         };
@@ -136,7 +137,7 @@ export const useChatState = () => {
     try {
       await fetch(getApiUrl('/api/chat/messages'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(newMessage)
       });
     } catch(e) {
@@ -164,7 +165,7 @@ export const useChatState = () => {
     try {
       await fetch(getApiUrl('/api/chat/messages'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(newMessage)
       });
     } catch (e) {

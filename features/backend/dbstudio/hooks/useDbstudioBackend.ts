@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Table, Query, Relationship } from '../../../../types/index';
 import { useConfigStore, getApiUrl } from '../../../../stores/useConfigStore';
+import { getAuthHeaders } from '../../../../stores/useAuthStore';
 import { useProjectStore } from '../../../../stores/useProjectStore';
 import { useDisclaimerStore } from '../../../../stores/useDisclaimerStore';
 import { handleDownloadSelfHostZip } from '../utils/zipGenerator';
@@ -156,7 +157,7 @@ export const useDbstudioBackend = ({
     { id: "proj_inventory", name: "Lagerbestand & Logistik", description: "Echtzeit-Tracking für das Hauptlager", status: "ENTWURF", memberCount: 2 }
   ]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([
-    { email: "zuboedin@gmail.com", role: "Administrator", name: "Zubeyr", source: "Lokal" },
+    { email: "admin@example.local", role: "Administrator", name: "Administrator", source: "Lokal" },
     { email: "sarah.web@firma.de", role: "Entwicklerin", name: "Sarah Müller", source: "AD / Active Directory" },
     { email: "tom.db@firma.de", role: "Architekt", name: "Tom Schmidt", source: "AD / Active Directory" }
   ]);
@@ -206,13 +207,13 @@ export const useDbstudioBackend = ({
           }
           
           try {
-            const pRes = await fetch(`${detectUrl}/api/team/projects`);
+            const pRes = await fetch(`${detectUrl}/api/team/projects`, { headers: getAuthHeaders() });
             if (pRes.ok && pRes.headers.get('content-type')?.includes('application/json')) {
               const pData = await pRes.json();
               if (Array.isArray(pData)) setTeamProjects(pData);
             }
             
-            const mRes = await fetch(`${detectUrl}/api/auth/ldap-check`);
+            const mRes = await fetch(`${detectUrl}/api/auth/ldap-check`, { headers: getAuthHeaders() });
             if (mRes.ok && mRes.headers.get('content-type')?.includes('application/json')) {
               const mData = await mRes.json();
               setAdConnected(Boolean(mData.isAdConfigured));
@@ -239,12 +240,12 @@ export const useDbstudioBackend = ({
     const fetchStatusAndLogs = async () => {
       try {
         const connQuery = `connectionString=${encodeURIComponent(backendConfig?.dbConnection || '')}&dbType=${encodeURIComponent(backendConfig?.dbType || '')}`;
-        const res = await fetch(`${targetUrl}/api/db/connection-status?${connQuery}`);
+        const res = await fetch(`${targetUrl}/api/db/connection-status?${connQuery}`, { headers: getAuthHeaders() });
         if (res.ok) {
           const data = await res.json();
           setExternalSqlConnected(data.connected);
         }
-        const logsRes = await fetch(`${targetUrl}/api/db/sync-logs`);
+        const logsRes = await fetch(`${targetUrl}/api/db/sync-logs`, { headers: getAuthHeaders() });
         if (logsRes.ok) {
           const logsData = await logsRes.json();
           setExternalSqlLogs(logsData);
@@ -260,12 +261,12 @@ export const useDbstudioBackend = ({
       // Poll connection status
       try {
         const connQuery = `connectionString=${encodeURIComponent(backendConfig?.dbConnection || '')}&dbType=${encodeURIComponent(backendConfig?.dbType || '')}`;
-        const res = await fetch(`${targetUrl}/api/db/connection-status?${connQuery}`);
+        const res = await fetch(`${targetUrl}/api/db/connection-status?${connQuery}`, { headers: getAuthHeaders() });
         if (res.ok) {
           const data = await res.json();
           setExternalSqlConnected(data.connected);
         }
-        const logsRes = await fetch(`${targetUrl}/api/db/sync-logs`);
+        const logsRes = await fetch(`${targetUrl}/api/db/sync-logs`, { headers: getAuthHeaders() });
         if (logsRes.ok) {
           const logsData = await logsRes.json();
           setExternalSqlLogs(logsData);
@@ -330,7 +331,7 @@ export const useDbstudioBackend = ({
           }
           const syncRes = await fetch(`${targetUrl}/api/db/sync-all`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(syncPayload)
           });
 
@@ -403,7 +404,7 @@ module.exports = app;`;
       const codeToDeploy = generateFullProjectCode();
       const res = await fetch(getApiUrl('/api/deploy/run'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           code: codeToDeploy,
           language: selfHostLang,
@@ -432,7 +433,10 @@ module.exports = app;`;
   const handleStopDeployedServer = async () => {
     if (!deployedPort) return;
     try {
-      const res = await fetch(getApiUrl(`/api/deploy/stop/${deployedPort}`), { method: 'POST' });
+      const res = await fetch(getApiUrl(`/api/deploy/stop/${deployedPort}`), {
+        method: 'POST',
+        headers: getAuthHeaders()
+      });
       if (res.ok) {
         setRunnerStatus('STOPPED');
         setRunnerLogs(prev => [...prev, `[SYSTEM] Process on port ${deployedPort} stopped by user.`]);
@@ -448,7 +452,7 @@ module.exports = app;`;
       const targetUrl = remoteServerUrl ? (remoteServerUrl.endsWith('/') ? remoteServerUrl.slice(0, -1) : remoteServerUrl) : getApiUrl('');
       const res = await fetch(`${targetUrl}/api/db/connection-toggle`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ connected })
       });
       if (res.ok) {
@@ -461,7 +465,7 @@ module.exports = app;`;
         }
         
         // Refresh logs immediately
-        const logsRes = await fetch(`${targetUrl}/api/db/sync-logs`);
+        const logsRes = await fetch(`${targetUrl}/api/db/sync-logs`, { headers: getAuthHeaders() });
         if (logsRes.ok) {
           const logsData = await logsRes.json();
           setExternalSqlLogs(logsData);
@@ -480,7 +484,7 @@ module.exports = app;`;
       try {
         const res = await fetch(`${remoteServerUrl}/api/team/members`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ email: inviteEmail, name: inviteName, role: inviteRole, source: "Lokal" })
         });
         if (res.ok) {
@@ -522,7 +526,7 @@ module.exports = app;`;
       try {
         const res = await fetch(`${remoteServerUrl}/api/team/members/${encodeURIComponent(editingMember.email)}`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ 
             name: inviteName, 
             role: inviteRole,
@@ -562,7 +566,8 @@ module.exports = app;`;
     if (backendDetected) {
       try {
         const res = await fetch(`${remoteServerUrl}/api/team/members/${encodeURIComponent(email)}`, {
-          method: 'DELETE'
+          method: 'DELETE',
+          headers: getAuthHeaders()
         });
         if (res.ok) {
           setTeamMembers(prev => prev.filter(m => m.email.toLowerCase() !== email.toLowerCase()));
@@ -598,7 +603,7 @@ module.exports = app;`;
       try {
         const res = await fetch(`${remoteServerUrl}/api/team/projects`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ name: newProjName, description: newProjDesc })
         });
         if (res.ok) {
@@ -859,14 +864,14 @@ module.exports = app;`;
 
       const res = await fetch(`${remoteServerUrl}/api/projects`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload)
       });
 
       if (res.ok) {
         await fetch(`${remoteServerUrl}/api/sync`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             projectId: 'proj_default',
             prompt: implementGoal,
@@ -899,7 +904,7 @@ module.exports = app;`;
     setLiveSyncStatus('idle');
     try {
       const targetUrl = remoteServerUrl ? (remoteServerUrl.endsWith('/') ? remoteServerUrl.slice(0, -1) : remoteServerUrl) : getApiUrl('');
-      const res = await fetch(`${targetUrl}/api/projects`, { method: 'GET' });
+      const res = await fetch(`${targetUrl}/api/projects`, { method: 'GET', headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         let projectToLoad: any = null;
@@ -914,7 +919,7 @@ module.exports = app;`;
         const projId = projectToLoad?.id || projectToLoad?.Id;
         if (projectToLoad && !projectToLoad.data && !projectToLoad.Data && projId) {
           try {
-            const detailRes = await fetch(`${targetUrl}/api/projects/${projId}`);
+            const detailRes = await fetch(`${targetUrl}/api/projects/${projId}`, { headers: getAuthHeaders() });
             if (detailRes.ok) {
               const detailData = await detailRes.json();
               if (detailData) {
@@ -981,7 +986,7 @@ module.exports = app;`;
           try {
             const introspectRes = await fetch(`${targetUrl}/api/db/introspect`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify({ type: 'mssql', host: 'localhost', port: 1433, database: 'production_db' })
             });
 

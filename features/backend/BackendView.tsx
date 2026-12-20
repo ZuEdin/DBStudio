@@ -11,6 +11,7 @@ import { GitPushModal } from '../versioning/GitPushModal';
 import { useProjectStore } from '../../stores/useProjectStore';
 import { getSavedMacros } from '../logic/MacroEngine';
 import { getApiUrl } from '../../stores/useConfigStore';
+import { getAuthHeaders } from '../../stores/useAuthStore';
 import { useDisclaimerStore } from '../../stores/useDisclaimerStore';
 
 interface BackendViewProps {
@@ -275,7 +276,7 @@ export const BackendView: React.FC<BackendViewProps> = ({ tables, relationships,
       try {
           const response = await fetch(getApiUrl('/api/refactor'), {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
               body: JSON.stringify({
                   prompt: aiPrompt,
                   currentCode: selectedFile.content,

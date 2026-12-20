@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Mail, Send, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { getApiUrl } from '../../../stores/useConfigStore';
+import { getAuthHeaders } from '../../../stores/useAuthStore';
 
 interface ReportEmailModalProps {
   reportName: string;
@@ -34,9 +36,9 @@ export const ReportEmailModal: React.FC<ReportEmailModalProps> = ({
     setErrorMessage('');
 
     try {
-      const res = await fetch('/api/mailer/send', {
+      const res = await fetch(getApiUrl('/api/mailer/send'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           to: recipient,
           subject,

@@ -1,11 +1,12 @@
 import { Table } from "../types/index";
 import { getApiUrl } from "../stores/useConfigStore";
+import { getAuthHeaders } from "../stores/useAuthStore";
 
 export const generateTableSchema = async (description: string): Promise<any> => {
   try {
     const response = await fetch(getApiUrl('/api/gemini/generateTableSchema'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ description })
     });
     if (!response.ok) {
@@ -23,7 +24,7 @@ export const generateSqlExplanation = async (tables: Table[], queryGoal: string)
   try {
     const response = await fetch(getApiUrl('/api/gemini/generateSqlExplanation'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ tables, queryGoal })
     });
     if (!response.ok) {
